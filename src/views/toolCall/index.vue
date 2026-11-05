@@ -161,7 +161,7 @@ marked.setOptions({ breaks: true, gfm: true });
  * 文本由 Nest public 静态托管，只开后端也能拉到。
  */
 const LITERARY_EXAMPLE_CONTENT = `Nest 服务 public 目录有一份《The Great Gatsby》节选纯文本。
-URL: http://localhost:3333/great-gatsby-excerpt.txt
+URL: http://localhost:3388/great-gatsby-excerpt.txt
 
 请用工具拉取该文件后，简洁回答（只答这三点，不要展开过程）：
 

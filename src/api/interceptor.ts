@@ -6,7 +6,8 @@ import type { AxiosResponse } from 'axios';
 import axios from 'axios';
 import { Message } from '@arco-design/web-vue';
 
-axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || '';
+// 接口前缀来自环境变量（develop：/api + Vite 代理；production：见 .env.production）
+axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 axios.defaults.timeout = 30_000;
 
 axios.interceptors.request.use(

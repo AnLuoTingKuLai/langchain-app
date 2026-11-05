@@ -1,6 +1,6 @@
 /**
  * AI 接口：翻译、查订单、文学分析。
- * 对应 Nest 本地服务 POST /ai/*（默认 http://localhost:3333）。
+ * 路径为 /ai/*；完整地址由 VITE_API_BASE_URL（如 /api）拼接，开发态经 Vite 代理到 Nest。
  */
 import type {
   PostAiTranslateParams,

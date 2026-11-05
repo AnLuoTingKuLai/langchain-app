@@ -7,7 +7,7 @@ declare module '*.vue' {
 }
 
 interface ImportMetaEnv {
-  /** Nest AI 等后端服务根地址，如 http://localhost:3333 */
+  /** axios baseURL：接口前缀，如 /api */
   readonly VITE_API_BASE_URL?: string
 }
 
