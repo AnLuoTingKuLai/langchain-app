@@ -1,52 +1,47 @@
-# my-langchain-app
+# langchain-app
 
-Vue 3 前端 demo：通过 HTTP 调用 Nest AI 服务完成翻译、查订单、文学分析。
+Vue 3 翻译助手前端：通过 HTTP 调用 Nest AI 服务完成翻译、查订单、文学分析。
 
-LangChain / LangGraph 与模型密钥已迁到后端，本仓库只负责页面与请求。后端仓库：[nest-ai-demo](https://github.com/AnLuoTingKuLai/nest-ai-demo)（默认监听 `http://localhost:3333`）。
+## 技术栈
 
-## 系统说明
+| 端 | 技术 |
+|----|------|
+| 前端 | Vue 3 + Vite + Arco Design Vue + Pinia + Axios + Less |
+| 后端 | NestJS + LangChain + LangGraph |
+| 本地 AI | Ollama + `deepseek-r1:8b` |
 
-Vue 3 + Vite + TypeScript。路由用 Vue Router，状态用 Pinia，UI 用 [Arco Design Vue](https://arco.design/vue/docs/start)，HTTP 用 axios。
+## 仓库
 
-| 页面 | 路径 | 调用接口 | 做什么 |
-|------|------|----------|--------|
+| 项目 | 地址 |
+|------|------|
+| 前端 | https://github.com/AnLuoTingKuLai/langchain-app |
+| 服务端 | https://github.com/AnLuoTingKuLai/nest-ai |
+
+后端默认监听 `http://localhost:3333`。
+
+## 页面
+
+| 页面 | 路径 | 调用接口 | 说明 |
+|------|------|----------|------|
 | 翻译 | `/translate` | `POST /ai/translate` | 初译；长文再润色，双栏展示 |
-| 工具调用 | `/toolCall` | `POST /ai/query-order` 或 `POST /ai/literary-analysis` | 按示例类型查订单或做文学/文档分析 |
-
-```text
-src/
-├── api/           # axios 封装；modules/aiApi 对接 Nest AI
-├── views/         # 翻译页、工具调用页
-├── router/        # 路由
-├── store/         # Pinia
-└── main.ts        # 注册 Arco、Pinia、路由
-```
+| 工具调用 | `/toolCall` | `POST /ai/query-order` / `POST /ai/literary-analysis` | 查订单或文学/文档分析 |
 
 ## 启动
 
-需要 Node.js，并先启动后端 [nest-ai-demo](https://github.com/AnLuoTingKuLai/nest-ai-demo)（默认端口 `3333`）。模型与密钥在后端配置，前端只需指向服务地址。
+需先启动后端 [nest-ai](https://github.com/AnLuoTingKuLai/nest-ai)（默认端口 `3333`），并确保本机 Ollama 已拉取 `deepseek-r1:8b`。
 
 ```bash
 npm install
+npm run dev
 ```
 
-两个环境文件的字段相同，以仓库根目录的 `.env` 为准。`.env` 可以提交；本机覆盖写在 `.env.develop`（已在 `.gitignore`，不要提交）。
+浏览器打开 [http://localhost:5173](http://localhost:5173)。
 
 | 变量 | 说明 |
 |------|------|
 | `VITE_API_BASE_URL` | Nest 根地址，默认 `http://localhost:3333` |
 
-克隆后如需本机覆盖，把 `.env` 复制为 `.env.develop` 再改值。`npm run dev` 是 `vite --mode develop`，会同时读取这两个文件，同名变量以 `.env.develop` 为准。`npm run build` 与 `npm run preview` 不加载 `.env.develop`。
-
-启动开发服务器：
-
-```bash
-npm run dev
-```
-
-浏览器打开 [http://localhost:5173](http://localhost:5173)。根路径会进入翻译页。
-
-文学分析示例会拉取后端静态文件 `http://localhost:3333/great-gatsby-excerpt.txt`（`nest-ai-demo/public/`），只需 Nest 已启动。
+环境变量以仓库根目录 `.env` 为准；本机覆盖写在 `.env.develop`（已 gitignore）。`npm run dev` 使用 `vite --mode develop`，同名变量以 `.env.develop` 优先。
 
 ## 其他命令
 
