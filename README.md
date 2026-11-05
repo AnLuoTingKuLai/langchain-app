@@ -1,25 +1,21 @@
 # my-langchain-app
 
-练手 demo：在浏览器里熟悉 LangChain / LangGraph。
+Vue 3 前端 demo：通过 HTTP 调用 Nest AI 服务完成翻译、查订单、文学分析。
 
-这是本地学习项目，**没有中间服务层**。页面不经过 Express、BFF 或自建后端，由 Vue 直接调用 `src/ai` 里的 LangChain。模型密钥通过 Vite 的 `VITE_` 变量打进前端包，只适合本机练习，不要部署到公网。
+LangChain / LangGraph 与模型密钥已迁到后端，本仓库只负责页面与请求。后端仓库：[my-nest-demo](https://github.com/AnLuoTingKuLai/my-nest-demo)（默认监听 `http://localhost:3333`）。
 
 ## 系统说明
 
-Vue 3 + Vite + TypeScript。路由用 Vue Router，状态用 Pinia，UI 用 [Arco Design Vue](https://arco.design/vue/docs/start)。
+Vue 3 + Vite + TypeScript。路由用 Vue Router，状态用 Pinia，UI 用 [Arco Design Vue](https://arco.design/vue/docs/start)，HTTP 用 axios。
 
-两条练习链路都在浏览器内执行：
-
-| 页面 | 路径 | 做什么 | 模型 |
-|------|------|--------|------|
-| 翻译 | `/translate` | LangGraph：先初译，长文再润色 | 本地 Ollama `deepseek-r1:8b` |
-| 工具调用 | `/toolCall` | 按意图走文学文本或订单查询，并返回结构化结果 | 默认云端 `gemini-3-flash-preview`，失败后改用 `deepseek-flash` |
-
-模型入口在 `src/ai/main.ts` 的 `createLlm`。可传入 `ollama`、`deepseek-flash`、`gemini-3-flash-preview`。未传名字时使用 `.env` 的 `VITE_DEFAULT_MODEL`。
+| 页面 | 路径 | 调用接口 | 做什么 |
+|------|------|----------|--------|
+| 翻译 | `/translate` | `POST /ai/translate` | 初译；长文再润色，双栏展示 |
+| 工具调用 | `/toolCall` | `POST /ai/query-order` 或 `POST /ai/literary-analysis` | 按示例类型查订单或做文学/文档分析 |
 
 ```text
 src/
-├── ai/            # LangChain / LangGraph（提示词、模型、图、工具）
+├── api/           # axios 封装；modules/aiApi 对接 Nest AI
 ├── views/         # 翻译页、工具调用页
 ├── router/        # 路由
 ├── store/         # Pinia
@@ -28,15 +24,19 @@ src/
 
 ## 启动
 
-需要 Node.js。翻译页还需要本机已安装并运行 [Ollama](https://ollama.com/)，且已拉取 `deepseek-r1:8b`。工具调用页默认走 Gemini，失败后改用 DeepSeek，因此这两边的访问凭证要写在本机环境文件里。
+需要 Node.js，并先启动后端 [my-nest-demo](https://github.com/AnLuoTingKuLai/my-nest-demo)（默认端口 `3333`）。模型与密钥在后端配置，前端只需指向服务地址。
 
 ```bash
 npm install
 ```
 
-两个环境文件的字段相同，以仓库根目录的 `.env` 为准。`.env` 可以提交：凭证字段留空，模型名和本地地址填好。`.env.develop` 留在本机，字段一样，并填上凭证；该文件已在 `.gitignore` 中，不要提交。文档里不重复抄写凭证字段名。
+两个环境文件的字段相同，以仓库根目录的 `.env` 为准。`.env` 可以提交；本机覆盖写在 `.env.develop`（已在 `.gitignore`，不要提交）。
 
-克隆后把 `.env` 复制为 `.env.develop`，再填值。`npm run dev` 是 `vite --mode develop`，会同时读取这两个文件，同名变量以 `.env.develop` 为准。`npm run build` 与 `npm run preview` 不加载 `.env.develop`。
+| 变量 | 说明 |
+|------|------|
+| `VITE_API_BASE_URL` | Nest 根地址，默认 `http://localhost:3333` |
+
+克隆后如需本机覆盖，把 `.env` 复制为 `.env.develop` 再改值。`npm run dev` 是 `vite --mode develop`，会同时读取这两个文件，同名变量以 `.env.develop` 为准。`npm run build` 与 `npm run preview` 不加载 `.env.develop`。
 
 启动开发服务器：
 
@@ -45,6 +45,8 @@ npm run dev
 ```
 
 浏览器打开 [http://localhost:5173](http://localhost:5173)。根路径会进入翻译页。
+
+文学分析示例会拉取后端静态文件 `http://localhost:3333/great-gatsby-excerpt.txt`（`my-nest-demo/public/`），只需 Nest 已启动。
 
 ## 其他命令
 

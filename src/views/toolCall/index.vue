@@ -1,15 +1,16 @@
 <template>
   <!-- 工具调用 Demo：说明 + 示例话术 + 任务输入 + 结果 -->
   <div class="toolCallPage">
-    <!-- 说明：Ollama 分类后，对应分支的 createAgent 只跑一个工具 -->
+    <!-- 说明：按示例类型分别打 Nest 订单 / 文学接口 -->
     <a-typography-paragraph
       type="secondary"
       class="toolCallPage__desc"
     >
-      本地 Ollama 先判断意图。文学走
-      <code>fetch_text_from_url</code>，订单走
-      <code>query_order</code>，缺路径或订单号则直接追问。执行侧用
-      <code>createAgent</code>，Gemini 优先，失败后再换 DeepSeek。
+      按当前任务类型调用 Nest 接口：文学走
+      <code>/ai/literary-analysis</code>
+      ，订单走
+      <code>/ai/query-order</code>
+      。缺路径或订单号时由后端追问。示例话术会切换任务类型。
     </a-typography-paragraph>
 
     <!-- 表单：示例话术、任务文案与提交 -->
@@ -21,13 +22,14 @@
         :model="formModel"
         layout="vertical"
       >
-        <!-- 示例话术：一键填入文学或订单任务，便于对比工具路由 -->
+        <!-- 示例话术：一键填入文学或订单任务，并切换对应接口 -->
         <a-form-item label="示例话术">
           <a-space wrap>
             <a-button
               v-for="item in EXAMPLE_PROMPT_LIST"
               :key="item.key"
               size="small"
+              :type="taskMode === item.key ? 'primary' : 'secondary'"
               :disabled="loading"
               @click="onPickExample(item.key)"
             >
@@ -36,7 +38,7 @@
           </a-space>
         </a-form-item>
 
-        <!-- 用户任务：可改成任意文案，观察模型选哪个工具 -->
+        <!-- 用户任务：可改成任意文案，提交时按当前任务类型打对应接口 -->
         <a-form-item
           label="任务"
           field="content"
@@ -63,7 +65,7 @@
       </a-form>
     </a-card>
 
-    <!-- 错误提示：密钥缺失、工具失败或模型报错 -->
+    <!-- 错误提示：接口失败或网络错误 -->
     <a-alert
       v-if="error"
       class="toolCallPage__error"
@@ -78,7 +80,7 @@
       v-if="showResultArea"
       class="toolCallPage__results"
     >
-      <!-- AI 返回：markdown 字段转 HTML 展示（来源为本机 agent，非任意用户 HTML） -->
+      <!-- AI 返回：markdown 字段转 HTML 展示（来源为后端 agent，非任意用户 HTML） -->
       <a-card
         class="toolCallPage__result"
         title="AI 返回"
@@ -99,7 +101,7 @@
         >|</span>
       </a-card>
 
-      <!-- 格式化数据：toolStrategy 产出的结构化对象（JSON） -->
+      <!-- 格式化数据：接口产出的结构化对象（JSON） -->
       <a-card
         class="toolCallPage__result"
         title="格式化数据"
@@ -130,21 +132,24 @@
 
 <script setup lang="ts">
 /**
- * 工具调用 Demo 页：Ollama 分类后，由对应分支的 createAgent 返回结构化回复。
- * 链路实现见 `@/ai/toolCall`；页面只负责示例话术、输入、触发与结果展示。
+ * 工具调用 Demo 页：按任务类型调用 Nest 文学分析或查订单接口。
+ * 页面负责示例话术、输入、触发与结果展示；意图分类已迁到后端各接口内。
  * 结果区分两栏：格式化数据（结构化对象 JSON）+ AI 返回（markdown → HTML）。
  */
-import type { ToolCallStructuredResponse } from '@/ai';
+import type { AiAgentStructuredResponse } from '@/api/types/aiApi';
 
 import { marked } from 'marked';
 import { computed, reactive, ref } from 'vue';
 
-import * as ai from '@/ai';
+import {
+  postAiQueryOrder,
+  postAiLiteraryAnalysis
+} from '@/api/modules/aiApi';
 
 // ====== 类型定义 ======
 
-/** 示例话术 key，与 EXAMPLE_PROMPT_LIST 对应 */
-type ExamplePromptKey = 'literary' | 'order';
+/** 示例话术 / 任务类型 key，决定打哪个接口 */
+type TaskMode = 'literary' | 'order';
 
 // ====== 常量 / 配置 ======
 
@@ -152,11 +157,11 @@ type ExamplePromptKey = 'literary' | 'order';
 marked.setOptions({ breaks: true, gfm: true });
 
 /**
- * 文学文本示例：应路由到 fetch_text_from_url。
- * 文案刻意缩短约束，避免模型写成冗长「核实/异常报告」。
+ * 文学文本示例：打 /ai/literary-analysis。
+ * 文本由 Nest public 静态托管，只开后端也能拉到。
  */
-const LITERARY_EXAMPLE_CONTENT = `本地 public 目录有一份《The Great Gatsby》节选纯文本。
-URL: /great-gatsby-excerpt.txt
+const LITERARY_EXAMPLE_CONTENT = `Nest 服务 public 目录有一份《The Great Gatsby》节选纯文本。
+URL: http://localhost:3333/great-gatsby-excerpt.txt
 
 请用工具拉取该文件后，简洁回答（只答这三点，不要展开过程）：
 
@@ -166,29 +171,31 @@ URL: /great-gatsby-excerpt.txt
 
 以工具返回的文本为完整依据直接计数；不要编造未出现的内容。`;
 
-/** 订单查询示例：应路由到 query_order */
+/** 订单查询示例：打 /ai/query-order */
 const ORDER_EXAMPLE_CONTENT = '帮我查一下订单 ORD-1001 现在什么状态？有没有发货？';
 
-/** 示例话术按钮：切换默认任务文案，对比两种工具意图 */
+/** 示例话术按钮：切换默认任务文案与对应接口 */
 const EXAMPLE_PROMPT_LIST = [
-  { key: 'literary' as const, label: '文学文本（fetch）' },
-  { key: 'order' as const, label: '订单查询（query_order）' }
+  { key: 'literary' as const, label: '文学文本（literary-analysis）' },
+  { key: 'order' as const, label: '订单查询（query-order）' }
 ];
 
 /** key → 任务文案 */
-const EXAMPLE_CONTENT_MAP: Record<ExamplePromptKey, string> = {
+const EXAMPLE_CONTENT_MAP: Record<TaskMode, string> = {
   literary: LITERARY_EXAMPLE_CONTENT,
   order: ORDER_EXAMPLE_CONTENT
 };
 
 // ====== 状态 ======
 
-/** Arco Form model：发给 agent 的用户任务文案 */
+/** 当前任务类型：决定提交时打文学还是订单接口 */
+const taskMode = ref<TaskMode>('order');
+/** Arco Form model：发给接口的用户任务文案 */
 const formModel = reactive({
   content: ORDER_EXAMPLE_CONTENT
 });
-/** toolStrategy 产出的结构化对象；未产出时为 null */
-const structuredResponse = ref<ToolCallStructuredResponse | null>(null);
+/** 接口产出的结构化对象；未产出时为 null */
+const structuredResponse = ref<AiAgentStructuredResponse | null>(null);
 /** AI 面向用户的 Markdown 原文（literary/order 的 markdown 字段） */
 const agentOutput = ref('');
 /** 请求进行中，阻止重复提交 */
@@ -228,16 +235,17 @@ const agentOutputHtml = computed(() => {
 // ====== 事件处理 ======
 
 /**
- * 填入对应示例话术，方便对比两种工具路由。
- * @param key 示例话术 key
+ * 填入对应示例话术，并切换任务类型（决定打哪个接口）。
+ * @param key 示例话术 / 任务类型 key
  */
-function onPickExample (key: ExamplePromptKey) {
+function onPickExample (key: TaskMode) {
   if (loading.value) return;
+  taskMode.value = key;
   formModel.content = EXAMPLE_CONTENT_MAP[key];
 }
 
 /**
- * 运行 createAgent，分别写入格式化数据与 AI Markdown。
+ * 按当前任务类型调用对应 Nest 接口，写入格式化数据与 AI Markdown。
  */
 async function onSubmit () {
   const content = formModel.content.trim();
@@ -248,10 +256,16 @@ async function onSubmit () {
   structuredResponse.value = null;
   agentOutput.value = '';
 
-  console.log('[ai] 工具调用页提交', { contentLength: content.length });
+  console.log('[ai] 工具调用页提交', {
+    taskMode: taskMode.value,
+    contentLength: content.length
+  });
 
   try {
-    const result = await ai.runToolCallAgent(content);
+    const result = taskMode.value === 'literary'
+      ? await postAiLiteraryAnalysis({ content })
+      : await postAiQueryOrder({ content });
+
     console.log('[ai] 工具调用页完成', {
       kind: result.structuredResponse?.kind ?? null,
       outputLength: result.agentOutput.length

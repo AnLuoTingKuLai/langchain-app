@@ -1,12 +1,14 @@
 <template>
   <!-- 翻译页：说明 + 表单 + 初译 / 润色双结果 -->
   <div class="translatePage">
-    <!-- 说明：浏览器内 LangChain；原文长度 > 阈值时额外润色 -->
+    <!-- 说明：走 Nest /ai/translate；原文长度 > 阈值时后端额外润色 -->
     <a-typography-paragraph
       type="secondary"
       class="translatePage__desc"
     >
-      输入文本后直接调用浏览器内 LangChain 进行翻译。原文超过 {{ LONG_TEXT_MIN_LENGTH }} 个字符时会在初译后再做润色，两份结果分别展示。
+      输入文本后调用本地 Nest 接口
+      <code>/ai/translate</code>
+      进行翻译。原文超过 {{ LONG_TEXT_MIN_LENGTH }} 个字符时会在初译后再做润色，两份结果分别展示。
     </a-typography-paragraph>
 
     <!-- 表单：目标语言、原文与提交 -->
@@ -81,7 +83,7 @@
       v-if="showResultArea"
       class="translatePage__results"
     >
-      <!-- 原文翻译：始终展示 graph 的 translation -->
+      <!-- 原文翻译：始终展示接口的 translation -->
       <a-card
         class="translatePage__result"
         title="原文翻译"
@@ -122,20 +124,20 @@
 <script setup lang="ts">
 /**
  * 翻译页：输入原文与目标语言，分栏展示初译与润色译文。
- * 使用 Arco Design 表单、卡片与反馈组件；目标语言与 Pinia app store 同步。
+ * 调用 Nest POST /ai/translate；目标语言与 Pinia app store 同步。
  */
 import type { TranslateLanguage } from '@/constants';
 
 import { computed, reactive, ref } from 'vue';
 
-import * as ai from '@/ai';
 import { useAppStore } from '@/store';
+import { postAiTranslate } from '@/api/modules/aiApi';
 import { TRANSLATE_LANGUAGE_MAP_LIST } from '@/constants';
 
 // ====== 常量 / 配置 ======
 
-/** 与 graph 同源阈值，说明文案与空态提示共用 */
-const LONG_TEXT_MIN_LENGTH = ai.LONG_TEXT_MIN_LENGTH;
+/** 与后端同源阈值，仅用于说明文案与空态提示 */
+const LONG_TEXT_MIN_LENGTH = 10;
 
 // ====== 状态 ======
 
@@ -200,7 +202,7 @@ async function onSubmit () {
   console.log('[ai] 翻译页提交', { language, textLength: input.length });
 
   try {
-    const result = await ai.streamTranslate({
+    const result = await postAiTranslate({
       text: input,
       language
     });

@@ -7,16 +7,7 @@ declare module '*.vue' {
 }
 
 interface ImportMetaEnv {
-  /** createLlm 未传模型名时使用，值为映射表的 key */
-  readonly VITE_DEFAULT_MODEL?: string
-  readonly VITE_OLLAMA_API_KEY?: string
-  readonly VITE_OLLAMA_MODEL?: string
-  readonly VITE_OLLAMA_BASE_URL?: string
-  readonly VITE_DEEPSEEK_API_KEY?: string
-  readonly VITE_DEEPSEEK_MODEL?: string
-  readonly VITE_GOOGLE_API_KEY?: string
-  readonly VITE_GEMINI_API_KEY?: string
-  readonly VITE_GEMINI_MODEL?: string
+  /** Nest AI 等后端服务根地址，如 http://localhost:3333 */
   readonly VITE_API_BASE_URL?: string
 }
 

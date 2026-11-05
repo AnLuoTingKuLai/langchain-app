@@ -1,6 +1,6 @@
 /**
  * axios 全局拦截器：baseURL、超时与基础错误处理。
- * 翻译主流程仍走 LangChain；本层供后续 HTTP API 复用。
+ * AI 等长耗时接口可在单次请求里覆盖 timeout。
  */
 import type { AxiosResponse } from 'axios';
 import axios from 'axios';
