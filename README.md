@@ -2,7 +2,7 @@
 
 Vue 3 前端 demo：通过 HTTP 调用 Nest AI 服务完成翻译、查订单、文学分析。
 
-LangChain / LangGraph 与模型密钥已迁到后端，本仓库只负责页面与请求。后端仓库：[my-nest-demo](https://github.com/AnLuoTingKuLai/my-nest-demo)（默认监听 `http://localhost:3333`）。
+LangChain / LangGraph 与模型密钥已迁到后端，本仓库只负责页面与请求。后端仓库：[nest-ai-demo](https://github.com/AnLuoTingKuLai/nest-ai-demo)（默认监听 `http://localhost:3333`）。
 
 ## 系统说明
 
@@ -24,7 +24,7 @@ src/
 
 ## 启动
 
-需要 Node.js，并先启动后端 [my-nest-demo](https://github.com/AnLuoTingKuLai/my-nest-demo)（默认端口 `3333`）。模型与密钥在后端配置，前端只需指向服务地址。
+需要 Node.js，并先启动后端 [nest-ai-demo](https://github.com/AnLuoTingKuLai/nest-ai-demo)（默认端口 `3333`）。模型与密钥在后端配置，前端只需指向服务地址。
 
 ```bash
 npm install
@@ -46,7 +46,7 @@ npm run dev
 
 浏览器打开 [http://localhost:5173](http://localhost:5173)。根路径会进入翻译页。
 
-文学分析示例会拉取后端静态文件 `http://localhost:3333/great-gatsby-excerpt.txt`（`my-nest-demo/public/`），只需 Nest 已启动。
+文学分析示例会拉取后端静态文件 `http://localhost:3333/great-gatsby-excerpt.txt`（`nest-ai-demo/public/`），只需 Nest 已启动。
 
 ## 其他命令
 
