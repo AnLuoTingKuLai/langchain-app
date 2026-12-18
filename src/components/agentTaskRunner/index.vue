@@ -1,44 +1,26 @@
 <template>
-  <!-- 工具调用 Demo：说明 + 示例话术 + 任务输入 + 结果 -->
-  <div class="toolCallPage">
-    <!-- 说明：按示例类型分别打 Nest 订单 / 文学接口 -->
+  <!-- Agent 任务执行面板：说明 + 任务输入 + AI 返回与格式化结果 -->
+  <div class="agentTaskRunner">
+    <!-- 说明：展示当前页面对应的 Nest 接口与补充提示 -->
     <a-typography-paragraph
       type="secondary"
-      class="toolCallPage__desc"
+      class="agentTaskRunner__desc"
     >
-      按当前任务类型调用 Nest 接口：文学走
-      <code>/ai/literary-analysis</code>
-      ，订单走
-      <code>/ai/query-order</code>
-      。缺路径或订单号时由后端追问。示例话术会切换任务类型。
+      调用 Nest 接口
+      <code>{{ props.endpoint }}</code>
+      。{{ props.description }}
     </a-typography-paragraph>
 
-    <!-- 表单：示例话术、任务文案与提交 -->
+    <!-- 表单：任务文案输入与提交 -->
     <a-card
       :bordered="true"
-      class="toolCallPage__card"
+      class="agentTaskRunner__card"
     >
       <a-form
         :model="formModel"
         layout="vertical"
       >
-        <!-- 示例话术：一键填入文学或订单任务，并切换对应接口 -->
-        <a-form-item label="示例话术">
-          <a-space wrap>
-            <a-button
-              v-for="item in EXAMPLE_PROMPT_LIST"
-              :key="item.key"
-              size="small"
-              :type="taskMode === item.key ? 'primary' : 'secondary'"
-              :disabled="loading"
-              @click="onPickExample(item.key)"
-            >
-              {{ item.label }}
-            </a-button>
-          </a-space>
-        </a-form-item>
-
-        <!-- 用户任务：可改成任意文案，提交时按当前任务类型打对应接口 -->
+        <!-- 用户任务：默认填入该页示例，可改成任意文案后提交 -->
         <a-form-item
           label="任务"
           field="content"
@@ -68,7 +50,7 @@
     <!-- 错误提示：接口失败或网络错误 -->
     <a-alert
       v-if="error"
-      class="toolCallPage__error"
+      class="agentTaskRunner__error"
       type="error"
       :title="error"
       closable
@@ -78,44 +60,44 @@
     <!-- 结果区：左 AI 返回 Markdown，右格式化数据 -->
     <div
       v-if="showResultArea"
-      class="toolCallPage__results"
+      class="agentTaskRunner__results"
     >
       <!-- AI 返回：markdown 字段转 HTML 展示（来源为后端 agent，非任意用户 HTML） -->
       <a-card
-        class="toolCallPage__result"
+        class="agentTaskRunner__result"
         title="AI 返回"
         :bordered="true"
       >
         <!-- eslint-disable vue/no-v-html -->
         <div
           v-if="agentOutputHtml"
-          class="toolCallPage__resultBody"
+          class="agentTaskRunner__resultBody"
           v-html="agentOutputHtml"
         />
         <!-- eslint-enable vue/no-v-html -->
 
-        <!-- 尚无正文的加载态：等待首包 -->
+        <!-- 尚无正文的加载态：等待响应 -->
         <span
           v-else-if="loading"
-          class="toolCallPage__cursor"
+          class="agentTaskRunner__cursor"
         >|</span>
       </a-card>
 
       <!-- 格式化数据：接口产出的结构化对象（JSON） -->
       <a-card
-        class="toolCallPage__result"
+        class="agentTaskRunner__result"
         title="格式化数据"
         :bordered="true"
       >
         <pre
           v-if="structuredJson"
-          class="toolCallPage__jsonBody"
+          class="agentTaskRunner__jsonBody"
         >{{ structuredJson }}</pre>
 
         <!-- 尚无结构化结果的加载态 -->
         <span
           v-else-if="loading"
-          class="toolCallPage__cursor"
+          class="agentTaskRunner__cursor"
         >|</span>
 
         <!-- 无 structuredResponse：仅有自由文本回退时 -->
@@ -132,75 +114,49 @@
 
 <script setup lang="ts">
 /**
- * 工具调用 Demo 页：按任务类型调用 Nest 文学分析或查订单接口。
- * 页面负责示例话术、输入、触发与结果展示；意图分类已迁到后端各接口内。
- * 结果区分两栏：格式化数据（结构化对象 JSON）+ AI 返回（markdown → HTML）。
+ * 通用 Agent 任务执行面板：承载单任务输入、触发请求，以及 AI 返回（Markdown → HTML）与格式化 JSON 双栏展示。
+ * 对外通过 props 接收任务说明、默认文案与提交函数；内部管理请求状态、错误提示与结果渲染。
  */
-import type { AiAgentStructuredResponse } from '@/api/types/aiApi';
+import type { AiAgentResult, AiAgentStructuredResponse } from '@/api/types/aiApi';
 
 import { marked } from 'marked';
 import { computed, reactive, ref } from 'vue';
 
-import {
-  postAiQueryOrder,
-  postAiLiteraryAnalysis
-} from '@/api/modules/aiApi';
+// ====== Props / Emits ======
 
-// ====== 类型定义 ======
+interface AgentTaskRunnerProps {
+  /** 任务名称，用于控制台日志标识 */
+  taskName: string
+  /** 后端接口路径，展示在顶部说明中 */
+  endpoint: string
+  /** 接口路径后的补充说明文案 */
+  description: string
+  /** 输入框默认填入的任务文案 */
+  defaultContent: string
+  /** 调用后端 Agent 接口的提交函数 */
+  submitTask: (params: { content: string }) => Promise<AiAgentResult>
+}
 
-/** 示例话术 / 任务类型 key，决定打哪个接口 */
-type TaskMode = 'literary' | 'order';
+const props = defineProps<AgentTaskRunnerProps>();
 
 // ====== 常量 / 配置 ======
 
-/** marked：换行转 <br>，同步解析便于直接塞进 computed */
+/** marked：换行转 <br>，同步解析便于直接放进 computed */
 marked.setOptions({ breaks: true, gfm: true });
-
-/**
- * 文学文本示例：打 /ai/literary-analysis。
- * 文本由 Nest public 静态托管，只开后端也能拉到。
- */
-const LITERARY_EXAMPLE_CONTENT = `Nest 服务 public 目录有一份《The Great Gatsby》节选纯文本。
-URL: http://localhost:3388/great-gatsby-excerpt.txt
-
-请用工具拉取该文件后，简洁回答（只答这三点，不要展开过程）：
-
-1) 文件中有多少行包含子串 \`Gatsby\`（按行计数，同一行多次出现只计 1；按换行切分）。
-2) 第一个包含 \`Daisy\` 的行号（从 1 起）；若没有则写「未找到」。
-3) 用两句中性语言写概要。
-
-以工具返回的文本为完整依据直接计数；不要编造未出现的内容。`;
-
-/** 订单查询示例：打 /ai/query-order */
-const ORDER_EXAMPLE_CONTENT = '帮我查一下订单 ORD-1001 现在什么状态？有没有发货？';
-
-/** 示例话术按钮：切换默认任务文案与对应接口 */
-const EXAMPLE_PROMPT_LIST = [
-  { key: 'literary' as const, label: '文学文本（literary-analysis）' },
-  { key: 'order' as const, label: '订单查询（query-order）' }
-];
-
-/** key → 任务文案 */
-const EXAMPLE_CONTENT_MAP: Record<TaskMode, string> = {
-  literary: LITERARY_EXAMPLE_CONTENT,
-  order: ORDER_EXAMPLE_CONTENT
-};
 
 // ====== 状态 ======
 
-/** 当前任务类型：决定提交时打文学还是订单接口 */
-const taskMode = ref<TaskMode>('order');
 /** Arco Form model：发给接口的用户任务文案 */
 const formModel = reactive({
-  content: ORDER_EXAMPLE_CONTENT
+  content: props.defaultContent
 });
 /** 接口产出的结构化对象；未产出时为 null */
 const structuredResponse = ref<AiAgentStructuredResponse | null>(null);
-/** AI 面向用户的 Markdown 原文（literary/order 的 markdown 字段） */
+/** AI 面向用户的 Markdown 原文 */
 const agentOutput = ref('');
-/** 请求进行中，阻止重复提交 */
+/** 请求进行中，阻止重复提交并禁用输入 */
 const loading = ref(false);
-/** 错误信息 */
+/** 接口失败或网络错误文案，驱动错误提示条展示 */
 const error = ref('');
 
 /** 有结果或加载中时展示结果区 */
@@ -235,38 +191,26 @@ const agentOutputHtml = computed(() => {
 // ====== 事件处理 ======
 
 /**
- * 填入对应示例话术，并切换任务类型（决定打哪个接口）。
- * @param key 示例话术 / 任务类型 key
- */
-function onPickExample (key: TaskMode) {
-  if (loading.value) return;
-  taskMode.value = key;
-  formModel.content = EXAMPLE_CONTENT_MAP[key];
-}
-
-/**
- * 按当前任务类型调用对应 Nest 接口，写入格式化数据与 AI Markdown。
+ * 提交当前任务文案并调用外部传入的 Agent 接口，写入结构化数据与 AI Markdown。
  */
 async function onSubmit () {
   const content = formModel.content.trim();
   if (!content || loading.value) return;
 
+  // 开启加载态并清空上一次结果与错误，避免新旧响应混淆
   loading.value = true;
   error.value = '';
   structuredResponse.value = null;
   agentOutput.value = '';
 
-  console.log('[ai] 工具调用页提交', {
-    taskMode: taskMode.value,
+  console.log(`[ai] ${props.taskName}提交`, {
     contentLength: content.length
   });
 
   try {
-    const result = taskMode.value === 'literary'
-      ? await postAiLiteraryAnalysis({ content })
-      : await postAiQueryOrder({ content });
+    const result = await props.submitTask({ content });
 
-    console.log('[ai] 工具调用页完成', {
+    console.log(`[ai] ${props.taskName}完成`, {
       kind: result.structuredResponse?.kind ?? null,
       outputLength: result.agentOutput.length
     });
@@ -274,7 +218,7 @@ async function onSubmit () {
     agentOutput.value = result.agentOutput;
   } catch (err) {
     const caught = err as Error;
-    console.log('[ai] 工具调用页失败', { message: caught.message });
+    console.log(`[ai] ${props.taskName}失败`, { message: caught.message });
     error.value = caught.message || '运行失败';
   } finally {
     loading.value = false;
@@ -283,20 +227,20 @@ async function onSubmit () {
 </script>
 
 <style scoped lang="less">
-.toolCallPage {
-  .toolCallPage__desc {
+.agentTaskRunner {
+  .agentTaskRunner__desc {
     margin-bottom: 16px;
   }
 
-  .toolCallPage__card {
+  .agentTaskRunner__card {
     margin-bottom: 16px;
   }
 
-  .toolCallPage__error {
+  .agentTaskRunner__error {
     margin-bottom: 16px;
   }
 
-  .toolCallPage__results {
+  .agentTaskRunner__results {
     display: flex;
     flex-direction: row;
     align-items: stretch;
@@ -307,13 +251,13 @@ async function onSubmit () {
     }
   }
 
-  .toolCallPage__result {
+  .agentTaskRunner__result {
     flex: 1;
     min-width: 0;
     margin-top: 0;
   }
 
-  .toolCallPage__jsonBody {
+  .agentTaskRunner__jsonBody {
     margin: 0;
     padding: 12px;
     overflow-x: auto;
@@ -327,7 +271,7 @@ async function onSubmit () {
     color: var(--color-text-1);
   }
 
-  .toolCallPage__resultBody {
+  .agentTaskRunner__resultBody {
     margin: 0;
     word-break: break-word;
     font-size: 14px;
@@ -399,7 +343,7 @@ async function onSubmit () {
     }
   }
 
-  .toolCallPage__cursor {
+  .agentTaskRunner__cursor {
     animation: blink 1s step-end infinite;
     color: rgb(var(--primary-6));
   }
