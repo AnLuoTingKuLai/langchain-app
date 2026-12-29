@@ -17,7 +17,7 @@ Vue 3 翻译助手前端：通过 HTTP 调用 Nest AI 服务完成翻译、查�
 | 前端 | https://github.com/AnLuoTingKuLai/langchain-app |
 | 服务端 | https://github.com/AnLuoTingKuLai/nest-ai |
 
-后端默认监听 `http://localhost:3388`。
+后端默认监听 `http://localhost:8000`。
 
 ## 页面
 
@@ -28,7 +28,7 @@ Vue 3 翻译助手前端：通过 HTTP 调用 Nest AI 服务完成翻译、查�
 
 ## 启动
 
-需先启动后端 [nest-ai](https://github.com/AnLuoTingKuLai/nest-ai)（默认端口 `3388`），并确保本机 Ollama 已拉取 `deepseek-r1:8b`。
+需先启动后端（Nest 或 Python，默认端口 `8000`），并确保本机 Ollama 已拉取 `deepseek-r1:8b`。
 
 ```bash
 npm install

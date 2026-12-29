@@ -4,9 +4,9 @@ import vue from '@vitejs/plugin-vue';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  // 与 axios baseURL 一致；开发态把此前缀代理到 Nest
+  // 与 axios baseURL 一致；开发态把此前缀代理到后端
   const apiBaseUrl = env.VITE_API_BASE_URL || '/api';
-  const apiProxyTarget = env.API_PROXY_TARGET || 'http://localhost:3388';
+  const apiProxyTarget = env.API_PROXY_TARGET || 'http://localhost:8000';
 
   return {
     plugins: [vue()],
@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 3366,
-      // 测试环境：/api/ai/* → Nest /ai/*（去掉 /api 前缀）
+      // 测试环境：/api/ai/* → 后端 /ai/*（去掉 /api 前缀）
       proxy: {
         [apiBaseUrl]: {
           target: apiProxyTarget,
