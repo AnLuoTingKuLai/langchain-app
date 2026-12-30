@@ -1,6 +1,6 @@
 /**
  * HTTP 封装：基于 axios 的 get / post 便捷方法。
- * 响应体直接返回 data；拦截器见 interceptor.ts。
+ * 拦截器已剥离 { code, data, message }，这里返回的 data 即为业务数据。
  */
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import axios from 'axios';
@@ -12,8 +12,7 @@ import axios from 'axios';
  */
 async function get<T = unknown> (url: string, config?: AxiosRequestConfig) {
   const res: AxiosResponse<T> = await axios.get<T>(url, config);
-  if (res.data) return res.data;
-  return res as unknown as T;
+  return res.data;
 }
 
 /**
@@ -28,8 +27,7 @@ async function post<T = unknown, D = unknown> (
   config?: AxiosRequestConfig<D>
 ) {
   const res: AxiosResponse<T> = await axios.post<T>(url, data, config);
-  if (res.data) return res.data;
-  return res as unknown as T;
+  return res.data;
 }
 
 export default {

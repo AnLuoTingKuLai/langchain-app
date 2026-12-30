@@ -1,6 +1,7 @@
 /**
  * AI 接口：翻译、查订单、文学分析。
  * 路径为 /ai/*；完整地址由 VITE_API_BASE_URL（如 /api）拼接，开发态经 Vite 代理到 Nest。
+ * 响应信封由拦截器剥离，调用方拿到的是 data 本体。
  */
 import type {
   PostAiTranslateParams,

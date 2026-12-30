@@ -1,6 +1,6 @@
 /**
  * AI 接口类型：翻译、查订单、文学分析。
- * 与 aiApi 模块各方法一一对应；响应无 code/msg 信封，Result 即为接口 body。
+ * 与 aiApi 模块各方法一一对应；拦截器已剥离 { code, data, message }，Result 只描述 data 本体。
  */
 
 // ====== 翻译 ======
