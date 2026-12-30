@@ -187,7 +187,7 @@ export interface GetChannelDetailParams {
 - 不在 views 里直接写 axios。
 - 不把类型塞进 `modules`，不把请求函数塞进 `types`。
 - 不新增未要求的依赖；不改拦截器 / `axios.ts` 封装，除非用户明确要求。
-- 不写 `if (res.code === 200)` 示例或返回信封类型给业务层用。
+- 不写 `if (res.code === 0)` 示例或返回信封类型给业务层用。
 - 不把 Apifox 的「整包响应」原样生成成 Result。
 - 不在列表/入参里重复手写主实体已有字段的原始类型（同名字段必须 `Main['field']` 同源索引）。
 - 不以 `pricingSchemeApi`（裸 `axios` + Request/Response 命名）作为**新建**默认模板；仅当用户指定改该文件时跟随其局部风格。

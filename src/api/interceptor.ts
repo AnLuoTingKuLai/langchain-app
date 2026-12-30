@@ -17,8 +17,8 @@ interface ApiEnvelope<T = unknown> {
 
 // ====== 常量 / 配置 ======
 
-/** 与后端 SUCCESS_CODE 对齐，200 表示业务成功 */
-const SUCCESS_CODE = 200;
+/** 与后端 SUCCESS_CODE 对齐，0 表示业务成功 */
+const SUCCESS_CODE = 0;
 
 // 接口前缀来自环境变量（develop：/api + Vite 代理；production：见 .env.production）
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
